@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>QR Inspection</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--p:#1a56db;--pd:#1239a0;--pl:#ebf0ff;--ok:#057a55;--okb:#ecfdf5;--ng:#c81e1e;--ngb:#fff5f5;--tx:#111;--t2:#6b7280;--bg:#f3f4f6;--wh:#fff;--bd:#e5e7eb}
+html,body{min-height:100vh;font-family:Arial,sans-serif;background:var(--bg);color:var(--tx);max-width:480px;margin:0 auto}
+
+.lang-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#1a56db,#1239a0);padding:1.2rem}
+.lang-card{background:var(--wh);border-radius:16px;padding:2rem 1.5rem;width:100%;text-align:center}
+.lang-card .ico{font-size:2.5rem;margin-bottom:.5rem}
+.lang-card h1{font-size:1.2rem;font-weight:800;margin-bottom:.3rem}
+.lang-card p{color:var(--t2);font-size:.8rem;margin-bottom:1.5rem}
+.lang-btns{display:flex;flex-direction:column;gap:.6rem}
+.lang-btn{padding:1rem 1.2rem;border:2px solid var(--bd);border-radius:12px;background:var(--wh);cursor:pointer;display:flex;align-items:center;gap:.9rem;text-align:left;width:100%}
+.lang-btn:active{background:var(--pl);border-color:var(--p)}
+.flag{font-size:1.8rem;flex-shrink:0}
+.lname{font-weight:700;font-size:.95rem;display:block}
+.lsub{font-size:.72rem;color:var(--t2)}
+
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#1a56db,#1239a0);padding:1.2rem}
+.login-card{background:var(--wh);border-radius:16px;padding:2rem 1.5rem;width:100%}
+.login-card h2{text-align:center;font-size:1.15rem;margin-bottom:.2rem}
+.login-card .sub{text-align:center;color:var(--t2);font-size:.8rem;margin-bottom:1.4rem}
+.fg{margin-bottom:.9rem}
+.fg label{display:block;font-size:.8rem;font-weight:700;margin-bottom:4px}
+.fg input,.fg select{width:100%;padding:12px 10px;border:1.5px solid var(--bd);border-radius:8px;font-size:.95rem;background:var(--bg);outline:none;font-family:Arial,sans-serif}
+.fg input:focus{border-color:var(--p)}
+.big-btn{width:100%;padding:14px;background:var(--p);color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer;margin-top:.3rem}
+.big-btn:active{background:var(--pd)}
+.ghost-btn{width:100%;padding:11px;background:none;border:1.5px solid var(--bd);border-radius:10px;font-size:.85rem;color:var(--t2);cursor:pointer;margin-top:.6rem}
+
+.topbar{background:var(--p);color:#fff;padding:.65rem .9rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{font-weight:700;font-size:.9rem}
+.top-right{display:flex;gap:.4rem;align-items:center}
+.top-btn{background:rgba(255,255,255,.2);border:none;color:#fff;padding:6px 9px;border-radius:6px;cursor:pointer;font-size:.75rem}
+.tabs{display:flex;background:var(--wh);border-bottom:2px solid var(--bd);position:sticky;top:44px;z-index:99}
+.tab{flex:1;padding:11px 4px;border:none;background:none;cursor:pointer;font-size:.78rem;color:var(--t2);border-bottom:2.5px solid transparent;margin-bottom:-2px;font-weight:600;text-align:center}
+.tab.active{color:var(--p);border-bottom-color:var(--p)}
+.screen{display:none;padding:.9rem}
+.screen.active{display:block}
+
+/* ── 카메라 전용 ── */
+/* 숨겨진 file input — 아이폰 사파리 네이티브 카메라 호출 */
+.cam-file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* 실시간 스캔용 전체화면 (안드로이드/PC) */
+.cam-modal{display:none;position:fixed;inset:0;background:#000;z-index:999;flex-direction:column}
+.cam-modal.open{display:flex}
+.cam-top{position:absolute;top:0;left:0;right:0;z-index:10;padding:.8rem 1rem;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent)}
+.cam-top .ctitle{color:#fff;font-size:.95rem;font-weight:700}
+.cam-close-btn{background:rgba(255,255,255,.25);border:none;color:#fff;padding:8px 18px;border-radius:20px;cursor:pointer;font-size:.85rem;font-weight:600}
+#camVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camCanvas{display:none}
+.cam-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.cam-box{width:68vw;height:68vw;max-width:270px;max-height:270px;position:relative}
+.cam-box-border{position:absolute;inset:0;border:2px solid rgba(255,255,255,.3);border-radius:14px}
+.corner{position:absolute;width:24px;height:24px;border-color:#4ade80;border-style:solid}
+.corner.tl{top:-2px;left:-2px;border-width:3px 0 0 3px;border-radius:5px 0 0 0}
+.corner.tr{top:-2px;right:-2px;border-width:3px 3px 0 0;border-radius:0 5px 0 0}
+.corner.bl{bottom:-2px;left:-2px;border-width:0 0 3px 3px;border-radius:0 0 0 5px}
+.corner.br{bottom:-2px;right:-2px;border-width:0 3px 3px 0;border-radius:0 0 5px 0}
+.scan-line{position:absolute;left:6px;right:6px;height:2px;background:linear-gradient(90deg,transparent,#4ade80,transparent);animation:sl 2s ease-in-out infinite}
+@keyframes sl{0%,100%{top:8px}50%{top:calc(100% - 10px)}}
+.cam-hint-text{margin-top:1.2rem;color:rgba(255,255,255,.9);font-size:.83rem;text-align:center;padding:0 2rem}
+.cam-flash{position:absolute;inset:0;background:rgba(74,222,128,.35);display:none;align-items:center;justify-content:center;font-size:5rem}
+.cam-flash.show{display:flex}
+.cam-bottom{position:absolute;bottom:0;left:0;right:0;padding:1rem;background:linear-gradient(to top,rgba(0,0,0,.65),transparent)}
+.cam-manual-row{display:flex;gap:.5rem}
+.cam-manual-input{flex:1;padding:11px 12px;border:1.5px solid rgba(255,255,255,.35);border-radius:10px;font-size:.88rem;background:rgba(255,255,255,.15);color:#fff;outline:none;font-family:Arial,sans-serif}
+.cam-manual-input::placeholder{color:rgba(255,255,255,.55)}
+.cam-manual-input:focus{border-color:#4ade80}
+.cam-manual-btn{padding:11px 14px;background:#4ade80;color:#111;border:none;border-radius:10px;cursor:pointer;font-size:.85rem;font-weight:700;white-space:nowrap}
+
+/* 처리중 오버레이 */
+.processing{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:998;align-items:center;justify-content:center;flex-direction:column;gap:1rem}
+.processing.show{display:flex}
+.processing .spin{width:48px;height:48px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.processing p{color:#fff;font-size:.9rem}
+
+.step-bar{display:flex;gap:.5rem;margin-bottom:.9rem}
+.step-item{flex:1;background:var(--wh);border:1.5px solid var(--bd);border-radius:10px;padding:.7rem .5rem;text-align:center;font-size:.75rem;color:var(--t2)}
+.step-item.active{border-color:var(--p);background:var(--pl);color:var(--p)}
+.step-item.done{border-color:var(--ok);background:var(--okb);color:var(--ok)}
+.step-num{width:22px;height:22px;border-radius:50%;background:var(--bd);color:var(--t2);font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-bottom:3px}
+.step-item.active .step-num{background:var(--p);color:#fff}
+.step-item.done .step-num{background:var(--ok);color:#fff}
+
+.scard{background:var(--wh);border-radius:12px;border:1.5px solid var(--bd);padding:1rem;margin-bottom:.8rem}
+.scard.disabled{opacity:.4;pointer-events:none}
+.scard h3{font-size:.88rem;font-weight:700;margin-bottom:.8rem}
+
+/* 카메라 버튼 — 크고 탭하기 쉽게 */
+.cam-open-btn{width:100%;padding:20px;background:var(--p);color:#fff;border:none;border-radius:12px;font-size:1.05rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.6rem;margin-bottom:.7rem}
+.cam-open-btn:active{background:var(--pd);transform:scale(.98)}
+.cam-open-btn.done{background:var(--ok)}
+
+.divider{text-align:center;color:var(--t2);font-size:.75rem;margin:.5rem 0;position:relative}
+.divider::before,.divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--bd)}
+.divider::before{left:0}.divider::after{right:0}
+.manual-row{display:flex;gap:.4rem}
+.manual-row input{flex:1;padding:10px 9px;border:1.5px solid var(--bd);border-radius:8px;font-size:.88rem;outline:none;min-width:0;font-family:Arial,sans-serif}
+.manual-row input:focus{border-color:var(--p)}
+.manual-row button{padding:10px 13px;background:#6b7280;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:.82rem;font-weight:600}
+
+.parsed-box{margin-top:.7rem;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:.7rem .9rem;display:none}
+.parsed-box .ptitle{font-size:.75rem;font-weight:700;color:var(--ok);margin-bottom:.4rem}
+.prow{display:flex;justify-content:space-between;padding:3px 0;font-size:.8rem;border-bottom:1px solid rgba(0,0,0,.05)}
+.prow:last-child{border:none}
+.prow .pk{color:var(--t2);font-weight:700;width:65px;flex-shrink:0}
+.prow .pv{font-weight:600;word-break:break-all;text-align:right}
+.prow .pv.ok{color:var(--ok)}.prow .pv.ng{color:var(--ng);font-weight:800}
+
+.rbox{border-radius:14px;padding:1.4rem;text-align:center;margin-bottom:.8rem;display:none}
+.rbox.match{background:var(--okb);border:2px solid #6ee7b7}
+.rbox.mismatch{background:var(--ngb);border:2px solid #fca5a5}
+.rbox .rico{font-size:3.5rem;display:block;margin-bottom:.5rem}
+.rbox h2{font-size:1.4rem;font-weight:800;margin-bottom:.4rem}
+.rbox.match h2{color:var(--ok)}.rbox.mismatch h2{color:var(--ng)}
+.rbox .rmsg{font-size:.85rem;color:var(--t2);white-space:pre-line;margin-bottom:.8rem}
+.cmp-label{font-size:.72rem;font-weight:700;color:var(--t2);text-transform:uppercase;margin:.7rem 0 .3rem;text-align:left}
+.reset-btn{width:100%;padding:14px;background:var(--p);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:.95rem;font-weight:700;margin-top:.6rem}
+.reset-btn:active{background:var(--pd)}
+
+.lhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem}
+.lhd h2{font-size:1rem;font-weight:700}
+.clr-btn{padding:6px 11px;background:none;border:1.5px solid var(--bd);border-radius:7px;cursor:pointer;font-size:.75rem;color:var(--t2)}
+.ftabs{display:flex;border:1.5px solid var(--bd);border-radius:8px;overflow:hidden;background:var(--wh);margin-bottom:.5rem}
+.ftab{flex:1;padding:9px 4px;border:none;background:none;cursor:pointer;font-size:.75rem;color:var(--t2);font-weight:600;text-align:center}
+.ftab.active{background:var(--p);color:#fff}
+.frow{display:flex;gap:.4rem;margin-bottom:.7rem}
+.frow select{flex:1;padding:8px 7px;border:1.5px solid var(--bd);border-radius:7px;font-size:.78rem;background:var(--wh);outline:none;min-width:0;font-family:Arial,sans-serif}
+.log-wrap{overflow-x:auto;background:var(--wh);border-radius:10px;border:1.5px solid var(--bd)}
+.ltbl{width:100%;border-collapse:collapse;font-size:.75rem;min-width:280px}
+.ltbl th{background:#f9fafb;padding:8px;text-align:left;font-weight:700;color:var(--t2);border-bottom:1.5px solid var(--bd)}
+.ltbl td{padding:7px 8px;border-bottom:1px solid #f3f4f6;word-break:break-word}
+.ltbl tr:last-child td{border:none}
+.grp-hd td{background:#eff6ff;font-weight:700;font-size:.73rem;color:var(--p);padding:6px 8px;border-bottom:1.5px solid var(--bd)}
+.badge{padding:2px 8px;border-radius:12px;font-size:.72rem;font-weight:700}
+.badge.ok{background:#dcfce7;color:#166534}
+.badge.ng{background:#fee2e2;color:#991b1b}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem}
+.sc{background:var(--wh);border-radius:10px;border:1.5px solid var(--bd);padding:1rem;text-align:center}
+.sc .num{font-size:1.9rem;font-weight:800;color:var(--p)}
+.sc .num.g{color:var(--ok)}.sc .num.r{color:var(--ng)}
+.sc .lbl{font-size:.73rem;color:var(--t2);margin-top:3px}
+.bwrap{background:var(--wh);border-radius:10px;border:1.5px solid var(--bd);padding:.9rem;margin-bottom:.8rem}
+.bwrap h3{font-size:.88rem;font-weight:700;margin-bottom:.8rem}
+.brow{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:.73rem}
+.brow .bl{width:30px;color:var(--t2);text-align:right;flex-shrink:0}
+.bbg{flex:1;background:#f3f4f6;border-radius:3px;height:15px;overflow:hidden;display:flex}
+.bfok{background:#22c55e;height:100%}.bfng{background:#ef4444;height:100%}
+.brow .bv{width:20px;font-weight:600}
+.empty{text-align:center;padding:2.5rem;color:var(--t2);font-size:.85rem}
+</style>
+</head>
+<body>
+
+<!-- LANG -->
+<div id="langScreen" class="lang-screen">
+  <div class="lang-card">
+    <div class="ico">🏭</div>
+    <h1>QR Inspection System</h1>
+    <p>Select language / 언어 선택 / Chọn ngôn ngữ</p>
+    <div class="lang-btns">
+      <button class="lang-btn" onclick="selectLang('ko')"><span class="flag">🇰🇷</span><span><span class="lname">한국어</span><span class="lsub">Korean UI</span></span></button>
+      <button class="lang-btn" onclick="selectLang('en')"><span class="flag">🇺🇸</span><span><span class="lname">English</span><span class="lsub">English UI</span></span></button>
+      <button class="lang-btn" onclick="selectLang('vi')"><span class="flag">🇻🇳</span><span><span class="lname">Tiếng Việt</span><span class="lsub">Vietnamese UI</span></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginScreen" style="display:none" class="login-wrap">
+  <div class="login-card">
+    <div style="text-align:center;margin-bottom:.8rem;font-size:2rem">🏭</div>
+    <h2 data-t="loginTitle"></h2>
+    <p class="sub" data-t="loginSub"></p>
+    <div class="fg"><label data-t="labelId"></label><input type="text" id="loginId" value="OP001" data-ph="phId"></div>
+    <div class="fg"><label data-t="labelName"></label><input type="text" id="loginName" data-ph="phName"></div>
+    <div class="fg">
+      <label data-t="labelLine"></label>
+      <select id="loginLine">
+        <optgroup data-t-label="lgProd">
+          <option data-t="line1"></option><option data-t="line2"></option><option data-t="line3"></option><option data-t="line4"></option>
+        </optgroup>
+        <optgroup data-t-label="lgInsp">
+          <option>APP</option><option>OQC</option>
+        </optgroup>
+      </select>
+    </div>
+    <button class="big-btn" onclick="doLogin()" data-t="loginBtn"></button>
+    <button class="ghost-btn" onclick="backToLang()" data-t="backLang"></button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="mainApp" style="display:none">
+  <div class="topbar">
+    <div class="logo">🏭 <span data-t="appTitle"></span></div>
+    <div class="top-right">
+      <span id="topUser" style="font-size:.72rem;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button class="top-btn" onclick="backToLang()" data-t="langSwitch"></button>
+      <button class="top-btn" onclick="doLogout()" data-t="logout"></button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('scan')" data-t="tabScan"></button>
+    <button class="tab" onclick="switchTab('log')" data-t="tabLog"></button>
+    <button class="tab" onclick="switchTab('stats')" data-t="tabStats"></button>
+  </div>
+
+  <!-- SCAN -->
+  <div id="tabScan" class="screen active">
+    <!-- 숨겨진 file input (아이폰 사파리 전용) -->
+    <input class="cam-file-input" type="file" id="fileInput1" accept="image/*" capture="environment">
+    <input class="cam-file-input" type="file" id="fileInput2" accept="image/*" capture="environment">
+    <!-- QR 디코딩용 캔버스 -->
+    <canvas id="decodeCanvas" style="display:none"></canvas>
+
+    <div class="step-bar">
+      <div class="step-item active" id="step1"><div class="step-num" id="snum1">1</div><div data-t="step1Short"></div></div>
+      <div class="step-item" id="step2"><div class="step-num" id="snum2">2</div><div data-t="step2Short"></div></div>
+    </div>
+
+    <div class="scard" id="card1">
+      <h3 data-t="step1Title"></h3>
+      <button class="cam-open-btn" id="scanBtn1" onclick="triggerCam(1)">
+        <span style="font-size:1.4rem">📷</span><span data-t="camScanBtn"></span>
+      </button>
+      <div class="divider" data-t="orText"></div>
+      <div class="manual-row">
+        <input type="text" id="qr1" data-ph="phScan" autocomplete="off" onkeydown="if(event.key==='Enter')submitQR(1)">
+        <button onclick="submitQR(1)" data-t="confirmBtn"></button>
+      </div>
+      <div class="parsed-box" id="parsed1"></div>
+    </div>
+
+    <div class="scard disabled" id="card2">
+      <h3 data-t="step2Title"></h3>
+      <button class="cam-open-btn" id="scanBtn2" onclick="triggerCam(2)">
+        <span style="font-size:1.4rem">📷</span><span data-t="camScanBtn"></span>
+      </button>
+      <div class="divider" data-t="orText"></div>
+      <div class="manual-row">
+        <input type="text" id="qr2" data-ph="phScan" autocomplete="off" onkeydown="if(event.key==='Enter')submitQR(2)">
+        <button onclick="submitQR(2)" data-t="confirmBtn"></button>
+      </div>
+      <div class="parsed-box" id="parsed2"></div>
+    </div>
+
+    <div class="rbox" id="resultBox">
+      <span class="rico" id="rIcon"></span>
+      <h2 id="rTitle"></h2>
+      <p class="rmsg" id="rMsg"></p>
+      <div id="cmpSection" style="display:none">
+        <div class="cmp-label" data-t="prodLabel"></div>
+        <div id="cmp1"></div>
+        <div class="cmp-label" data-t="inspLabel"></div>
+        <div id="cmp2"></div>
+      </div>
+      <button class="reset-btn" onclick="resetScan()" data-t="nextBtn"></button>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div id="tabLog" class="screen">
+    <div class="lhd"><h2 data-t="logTitle"></h2><button class="clr-btn" onclick="clearLog()" data-t="clearBtn"></button></div>
+    <div class="ftabs">
+      <button class="ftab active" data-f="date" onclick="setFilter('date')" data-t="filterDate"></button>
+      <button class="ftab" data-f="worker" onclick="setFilter('worker')" data-t="filterWorker"></button>
+      <button class="ftab" data-f="code" onclick="setFilter('code')" data-t="filterCode"></button>
+    </div>
+    <div class="frow">
+      <select id="filterSelect" onchange="renderLog()"></select>
+      <select id="filterResult" onchange="renderLog()">
+        <option value="" data-t="filterAll"></option>
+        <option value="OK">✅ OK</option><option value="NG">❌ NG</option>
+      </select>
+    </div>
+    <div class="log-wrap">
+      <table class="ltbl">
+        <thead><tr><th data-t="colTime"></th><th data-t="colWorker"></th><th>CODE</th><th data-t="colResult"></th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+    <p id="logEmpty" class="empty" data-t="noLog"></p>
+  </div>
+
+  <!-- STATS -->
+  <div id="tabStats" class="screen">
+    <div class="sgrid" id="statCards"></div>
+    <div class="bwrap"><h3 data-t="hourlyTitle"></h3><div id="hourBars"></div></div>
+  </div>
+</div>
+
+<!-- 실시간 카메라 모달 (안드로이드/PC용) -->
+<div class="cam-modal" id="camModal">
+  <video id="camVideo" autoplay playsinline muted webkit-playsinline></video>
+  <canvas id="camCanvas"></canvas>
+  <div class="cam-top">
+    <span class="ctitle" id="camTitle"></span>
+    <button class="cam-close-btn" onclick="closeCamModal()" data-t="camClose"></button>
+  </div>
+  <div class="cam-overlay">
+    <div class="cam-box">
+      <div class="cam-box-border"></div>
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <div class="scan-line"></div>
+    </div>
+    <div class="cam-hint-text" data-t="camGuide"></div>
+  </div>
+  <div class="cam-flash" id="camFlash">✅</div>
+  <div class="cam-bottom">
+    <div class="cam-manual-row">
+      <input class="cam-manual-input" id="camManualInput" data-ph="phScan" autocomplete="off" onkeydown="if(event.key==='Enter')submitFromModal()">
+      <button class="cam-manual-btn" onclick="submitFromModal()" data-t="confirmBtn"></button>
+    </div>
+  </div>
+</div>
+
+<!-- 이미지 처리중 오버레이 -->
+<div class="processing" id="processing">
+  <div class="spin"></div>
+  <p data-t="processingMsg"></p>
+</div>
+
+<script>
+var T={
+  ko:{
+    appTitle:'QR 검사',loginTitle:'작업자 로그인',loginSub:'로그인하세요',
+    labelId:'작업자 ID',labelName:'이름',labelLine:'라인',
+    phId:'예: OP001',phName:'예: 홍길동',phScan:'직접 입력',
+    loginBtn:'🔑 로그인',backLang:'← 언어 선택',langSwitch:'🌐',logout:'로그아웃',
+    lgProd:'생산 라인',lgInsp:'검사',
+    line1:'생산 1',line2:'생산 2',line3:'생산 3',line4:'생산 4',
+    tabScan:'🔍 스캔',tabLog:'📋 이력',tabStats:'📊 통계',
+    step1Short:'생산 라벨',step2Short:'검사 라벨',
+    step1Title:'① 생산 라벨 스캔',step2Title:'② 검사 라벨 스캔',
+    camScanBtn:'📷  카메라로 QR 스캔',camClose:'닫기',
+    camGuide:'QR코드를 초록 프레임 안에 맞춰주세요',
+    camTitle1:'생산 라벨 스캔 중',camTitle2:'검사 라벨 스캔 중',
+    orText:'또는 직접 입력',confirmBtn:'입력',nextBtn:'🔄 다음 검사',
+    resultMatch:'일치',resultMismatch:'불일치!',
+    matchMsg:function(c){return 'CODE 일치 확인\n'+c},
+    mismatchMsg:function(a,b){return '생산: '+a+'\n검사: '+b},
+    prodLabel:'생산 라벨',inspLabel:'검사 라벨',
+    logTitle:'검사 이력',clearBtn:'전체삭제',
+    filterDate:'일자별',filterWorker:'작업자별',filterCode:'코드별',filterAll:'전체',
+    colTime:'시각',colWorker:'작업자',colResult:'결과',noLog:'이력 없음',
+    statTotal:'총검사',statOk:'일치(OK)',statNg:'불일치(NG)',statRate:'일치율',
+    hourlyTitle:'시간대별 현황',clearConfirm:'이력을 삭제할까요?',
+    alertId:'ID와 이름을 입력하세요',alertQr:'QR을 스캔하거나 입력하세요',
+    alertFmt:'QR 형식 오류',alertStep:'생산 라벨을 먼저 스캔하세요',
+    alertNoQR:'QR코드를 인식하지 못했습니다.\n사진을 다시 찍거나 직접 입력해주세요.',
+    processingMsg:'QR 코드 인식 중...',
+    groupIcon:{date:'📅',worker:'👤',code:'🏷️'},
+    groupSum:function(t,o,n){return '총 '+t+'건  ✅'+o+'  ❌'+n},
+    locale:'ko-KR',hSuffix:'시'
+  },
+  en:{
+    appTitle:'QR Inspect',loginTitle:'Worker Login',loginSub:'Sign in to continue',
+    labelId:'Worker ID',labelName:'Name',labelLine:'Line',
+    phId:'e.g. OP001',phName:'e.g. John Doe',phScan:'Type manually',
+    loginBtn:'🔑 Login',backLang:'← Language',langSwitch:'🌐',logout:'Logout',
+    lgProd:'Production',lgInsp:'Inspection',
+    line1:'Production 1',line2:'Production 2',line3:'Production 3',line4:'Production 4',
+    tabScan:'🔍 Scan',tabLog:'📋 History',tabStats:'📊 Stats',
+    step1Short:'Prod.',step2Short:'Insp.',
+    step1Title:'① Production Label',step2Title:'② Inspection Label',
+    camScanBtn:'📷  Scan QR with Camera',camClose:'Close',
+    camGuide:'Align QR code within the green frame',
+    camTitle1:'Scanning: Production',camTitle2:'Scanning: Inspection',
+    orText:'or type manually',confirmBtn:'Enter',nextBtn:'🔄 Next',
+    resultMatch:'Match',resultMismatch:'Mismatch!',
+    matchMsg:function(c){return 'CODE matched\n'+c},
+    mismatchMsg:function(a,b){return 'Prod: '+a+'\nInsp: '+b},
+    prodLabel:'Production Label',inspLabel:'Inspection Label',
+    logTitle:'History',clearBtn:'Clear',
+    filterDate:'By Date',filterWorker:'By Worker',filterCode:'By Code',filterAll:'All',
+    colTime:'Time',colWorker:'Worker',colResult:'Result',noLog:'No records.',
+    statTotal:'Total',statOk:'Match(OK)',statNg:'Mismatch(NG)',statRate:'Rate',
+    hourlyTitle:'Hourly Overview',clearConfirm:'Delete all history?',
+    alertId:'Enter ID and Name.',alertQr:'Scan or enter QR.',
+    alertFmt:'Invalid QR format.',alertStep:'Scan production label first.',
+    alertNoQR:'QR code not detected.\nPlease retake the photo or type manually.',
+    processingMsg:'Detecting QR code...',
+    groupIcon:{date:'📅',worker:'👤',code:'🏷️'},
+    groupSum:function(t,o,n){return 'Total:'+t+'  ✅'+o+'  ❌'+n},
+    locale:'en-US',hSuffix:'h'
+  },
+  vi:{
+    appTitle:'Kiểm tra QR',loginTitle:'Đăng nhập',loginSub:'Đăng nhập để tiếp tục',
+    labelId:'Mã công nhân',labelName:'Họ tên',labelLine:'Dây chuyền',
+    phId:'VD: OP001',phName:'VD: Nguyễn Văn A',phScan:'Nhập thủ công',
+    loginBtn:'🔑 Đăng nhập',backLang:'← Ngôn ngữ',langSwitch:'🌐',logout:'Đăng xuất',
+    lgProd:'Sản xuất',lgInsp:'Kiểm tra',
+    line1:'Sản xuất 1',line2:'Sản xuất 2',line3:'Sản xuất 3',line4:'Sản xuất 4',
+    tabScan:'🔍 Quét',tabLog:'📋 Lịch sử',tabStats:'📊 Thống kê',
+    step1Short:'Nhãn SX',step2Short:'Nhãn KT',
+    step1Title:'① Nhãn sản xuất',step2Title:'② Nhãn kiểm tra',
+    camScanBtn:'📷  Quét QR bằng Camera',camClose:'Đóng',
+    camGuide:'Căn mã QR vào trong khung xanh',
+    camTitle1:'Đang quét: Nhãn sản xuất',camTitle2:'Đang quét: Nhãn kiểm tra',
+    orText:'hoặc nhập thủ công',confirmBtn:'Nhập',nextBtn:'🔄 Tiếp theo',
+    resultMatch:'Khớp',resultMismatch:'Không khớp!',
+    matchMsg:function(c){return 'CODE khớp\n'+c},
+    mismatchMsg:function(a,b){return 'SX: '+a+'\nKT: '+b},
+    prodLabel:'Nhãn sản xuất',inspLabel:'Nhãn kiểm tra',
+    logTitle:'Lịch sử',clearBtn:'Xóa',
+    filterDate:'Theo ngày',filterWorker:'Theo CN',filterCode:'Theo mã',filterAll:'Tất cả',
+    colTime:'Thời gian',colWorker:'Công nhân',colResult:'Kết quả',noLog:'Không có lịch sử.',
+    statTotal:'Tổng',statOk:'Khớp(OK)',statNg:'Không khớp(NG)',statRate:'Tỷ lệ',
+    hourlyTitle:'Thống kê theo giờ',clearConfirm:'Xóa toàn bộ lịch sử?',
+    alertId:'Nhập mã và tên.',alertQr:'Quét hoặc nhập QR.',
+    alertFmt:'Định dạng QR không hợp lệ.',alertStep:'Quét nhãn sản xuất trước.',
+    alertNoQR:'Không nhận dạng được QR.\nChụp lại hoặc nhập thủ công.',
+    processingMsg:'Đang nhận dạng QR...',
+    groupIcon:{date:'📅',worker:'👤',code:'🏷️'},
+    groupSum:function(t,o,n){return 'Tổng:'+t+'  ✅'+o+'  ❌'+n},
+    locale:'vi-VN',hSuffix:'h'
+  }
+};
+
+var lang='ko',curUser=null,logs=[],data1=null,data2=null;
+var camStream=null,camTimer=null,camStep=0;
+var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;
+var isSafari=/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+var useFileInput=isIOS||isSafari; // 아이폰/사파리는 file input 방식 사용
+
+function tx(k){return T[lang][k]||k}
+function applyLang(){
+  document.querySelectorAll('[data-t]').forEach(function(el){var k=el.getAttribute('data-t'),v=T[lang][k];if(typeof v==='string')el.textContent=v});
+  document.querySelectorAll('[data-ph]').forEach(function(el){var v=T[lang][el.getAttribute('data-ph')];if(v)el.placeholder=v});
+  document.querySelectorAll('[data-t-label]').forEach(function(el){var v=T[lang][el.getAttribute('data-t-label')];if(v)el.label=v});
+  document.querySelectorAll('#loginLine option[data-t]').forEach(function(el){el.textContent=T[lang][el.getAttribute('data-t')]||''});
+  document.querySelectorAll('option[data-t]').forEach(function(el){el.textContent=T[lang][el.getAttribute('data-t')]||''});
+}
+
+function selectLang(l){lang=l;document.getElementById('langScreen').style.display='none';document.getElementById('loginScreen').style.display='flex';applyLang()}
+function backToLang(){closeCamModal();curUser=null;resetScan();document.getElementById('mainApp').style.display='none';document.getElementById('loginScreen').style.display='none';document.getElementById('langScreen').style.display='flex'}
+function doLogin(){
+  var id=document.getElementById('loginId').value.trim();
+  var name=document.getElementById('loginName').value.trim();
+  var line=document.getElementById('loginLine').value;
+  if(!id||!name){alert(tx('alertId'));return}
+  curUser={id:id,name:name,line:line};
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('mainApp').style.display='block';
+  document.getElementById('topUser').textContent=name+' · '+line;
+  applyLang();
+  setupFileInputs();
+}
+function doLogout(){closeCamModal();curUser=null;document.getElementById('mainApp').style.display='none';document.getElementById('loginScreen').style.display='flex';resetScan();applyLang()}
+function switchTab(name){
+  ['scan','log','stats'].forEach(function(n,i){
+    document.getElementById('tab'+n.charAt(0).toUpperCase()+n.slice(1)).classList.toggle('active',n===name);
+    document.querySelectorAll('.tab')[i].classList.toggle('active',n===name);
+  });
+  if(name==='log'){updateFS();renderLog()}
+  if(name==='stats')renderStats();
+}
+document.querySelectorAll('.tab').forEach(function(el,i){el.onclick=function(){switchTab(['scan','log','stats'][i])}});
+
+// ── FILE INPUT 방식 (아이폰 사파리) ──
+function setupFileInputs(){
+  [1,2].forEach(function(step){
+    var inp=document.getElementById('fileInput'+step);
+    inp.onchange=function(e){
+      var file=e.target.files&&e.target.files[0];
+      if(!file)return;
+      decodeImageFile(file,step);
+      inp.value=''; // 같은 파일 재선택 가능하도록 초기화
+    };
+  });
+}
+
+function triggerCam(step){
+  camStep=step;
+  if(useFileInput){
+    // 아이폰 사파리: file input으로 카메라 바로 호출
+    document.getElementById('fileInput'+step).click();
+  } else {
+    // 안드로이드/PC: 실시간 카메라 모달
+    openCamModal(step);
+  }
+}
+
+// 이미지 파일에서 QR 디코딩 — 다해상도 + 크롭 + 대비보정
+function decodeImageFile(file,step){
+  document.getElementById('processing').classList.add('show');
+  var reader=new FileReader();
+  reader.onload=function(ev){
+    var img=new Image();
+    img.onload=function(){
+      var result=tryDecode(img);
+      document.getElementById('processing').classList.remove('show');
+      if(result&&result.data){
+        document.getElementById('qr'+step).value=result.data;
+        submitQR(step);
+      } else {
+        alert(tx('alertNoQR'));
+      }
+    };
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function tryDecode(img){
+  var canvas=document.getElementById('decodeCanvas');
+  var ctx=canvas.getContext('2d');
+  var ow=img.width,oh=img.height;
+  var result=null;
+
+  // ① 여러 해상도로 시도 (원본→800→500)
+  var sizes=[
+    {w:ow,h:oh},
+    {w:Math.min(ow,1200),h:Math.round(oh*Math.min(ow,1200)/ow)},
+    {w:800,h:Math.round(oh*800/ow)},
+    {w:500,h:Math.round(oh*500/ow)}
+  ];
+  for(var i=0;i<sizes.length;i++){
+    var s=sizes[i];
+    canvas.width=s.w;canvas.height=s.h;
+    ctx.drawImage(img,0,0,s.w,s.h);
+    result=jsQR(ctx.getImageData(0,0,s.w,s.h).data,s.w,s.h,{inversionAttempts:'attemptBoth'});
+    if(result)return result;
+  }
+
+  // ② 중앙 크롭 (QR이 가운데 있을 경우)
+  var crops=[.8,.6,.5];
+  for(var c=0;c<crops.length;c++){
+    var r=crops[c];
+    var cw=Math.round(ow*r),ch=Math.round(oh*r);
+    var cx=Math.round((ow-cw)/2),cy=Math.round((oh-ch)/2);
+    canvas.width=cw;canvas.height=ch;
+    ctx.drawImage(img,cx,cy,cw,ch,0,0,cw,ch);
+    result=jsQR(ctx.getImageData(0,0,cw,ch).data,cw,ch,{inversionAttempts:'attemptBoth'});
+    if(result)return result;
+  }
+
+  // ③ 대비 강화 후 재시도
+  var w2=800,h2=Math.round(oh*800/ow);
+  canvas.width=w2;canvas.height=h2;
+  ctx.drawImage(img,0,0,w2,h2);
+  var id=ctx.getImageData(0,0,w2,h2);
+  var d=id.data;
+  // 그레이스케일 + 대비 강화
+  for(var p=0;p<d.length;p+=4){
+    var gray=Math.round(d[p]*.299+d[p+1]*.587+d[p+2]*.114);
+    // 대비 1.8배 + 밝기 보정
+    gray=Math.min(255,Math.max(0,Math.round((gray-128)*1.8+128)));
+    d[p]=d[p+1]=d[p+2]=gray;
+  }
+  ctx.putImageData(id,0,0);
+  result=jsQR(ctx.getImageData(0,0,w2,h2).data,w2,h2,{inversionAttempts:'attemptBoth'});
+  if(result)return result;
+
+  // ④ 이진화 (흑백 임계값 처리)
+  canvas.width=w2;canvas.height=h2;
+  ctx.drawImage(img,0,0,w2,h2);
+  var id2=ctx.getImageData(0,0,w2,h2);
+  var d2=id2.data;
+  for(var q=0;q<d2.length;q+=4){
+    var g=Math.round(d2[q]*.299+d2[q+1]*.587+d2[q+2]*.114);
+    var bin=g>127?255:0;
+    d2[q]=d2[q+1]=d2[q+2]=bin;
+  }
+  ctx.putImageData(id2,0,0);
+  result=jsQR(ctx.getImageData(0,0,w2,h2).data,w2,h2,{inversionAttempts:'attemptBoth'});
+  return result;
+}
+
+// ── 실시간 카메라 모달 (안드로이드/PC) ──
+function openCamModal(step){
+  camStep=step;
+  document.getElementById('camTitle').textContent=T[lang]['camTitle'+step];
+  document.getElementById('camManualInput').value='';
+  document.getElementById('camModal').classList.add('open');
+  document.body.style.overflow='hidden';
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}})
+  .then(function(stream){
+    camStream=stream;
+    var v=document.getElementById('camVideo');
+    v.srcObject=stream;v.play();
+    setTimeout(function(){camTimer=setInterval(scanFrameModal,200)},600);
+  }).catch(function(){closeCamModal();alert('카메라 권한을 허용해주세요.')});
+}
+function closeCamModal(){
+  if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
+  if(camTimer){clearInterval(camTimer);camTimer=null}
+  document.getElementById('camModal').classList.remove('open');
+  document.body.style.overflow='';
+}
+function scanFrameModal(){
+  if(typeof jsQR==='undefined')return;
+  var v=document.getElementById('camVideo'),c=document.getElementById('camCanvas');
+  if(!v.videoWidth||v.readyState<2)return;
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  var ctx=c.getContext('2d');ctx.drawImage(v,0,0);
+  var result=jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'dontInvert'});
+  if(result&&result.data){
+    var flash=document.getElementById('camFlash');
+    flash.classList.add('show');
+    setTimeout(function(){flash.classList.remove('show');closeCamModal();document.getElementById('qr'+camStep).value=result.data;submitQR(camStep)},400);
+  }
+}
+function submitFromModal(){
+  var val=document.getElementById('camManualInput').value.trim();
+  if(!val)return;
+  closeCamModal();
+  document.getElementById('qr'+camStep).value=val;
+  submitQR(camStep);
+}
+
+// ── QR 파싱 & 제출 ──
+function parseQR(raw){
+  if(!raw||!raw.trim())return null;
+  var p=raw.trim().split('-');
+  if(p.length<3)return null;
+  return{raw:raw,code:p[0]+'-'+p[1],type:p[2],date:(p[3]||'').substring(0,8),serial:p[6]||p[5]||''};
+}
+function submitQR(step){
+  var raw=document.getElementById('qr'+step).value.trim();
+  if(!raw){alert(tx('alertQr'));return}
+  var d=parseQR(raw);
+  if(!d){alert(tx('alertFmt'));return}
+  if(step===1){
+    data1=d;showParsed(1,d);
+    document.getElementById('step1').className='step-item done';
+    document.getElementById('snum1').textContent='✓';
+    document.getElementById('step2').className='step-item active';
+    document.getElementById('scanBtn1').classList.add('done');
+    document.getElementById('card2').classList.remove('disabled');
+    setTimeout(function(){document.getElementById('card2').scrollIntoView({behavior:'smooth',block:'start'})},200);
+  } else {
+    if(!data1){alert(tx('alertStep'));return}
+    data2=d;showParsed(2,d);
+    document.getElementById('step2').className='step-item done';
+    document.getElementById('snum2').textContent='✓';
+    document.getElementById('scanBtn2').classList.add('done');
+    compare();
+  }
+}
+function showParsed(step,d){
+  var el=document.getElementById('parsed'+step);
+  el.style.display='block';
+  el.innerHTML='<div class="ptitle">✅ CODE: '+d.code+'</div>'
+    +'<div class="prow"><span class="pk">TYPE</span><span class="pv">'+d.type+'</span></div>'
+    +'<div class="prow"><span class="pk">DATE</span><span class="pv">'+d.date+'</span></div>'
+    +'<div class="prow"><span class="pk">SERIAL</span><span class="pv">'+d.serial+'</span></div>';
+}
+function compare(){
+  var match=data1.code===data2.code;
+  var rb=document.getElementById('resultBox');
+  rb.style.display='block';rb.className='rbox '+(match?'match':'mismatch');
+  document.getElementById('rIcon').textContent=match?'✅':'❌';
+  document.getElementById('rTitle').textContent=match?tx('resultMatch'):tx('resultMismatch');
+  document.getElementById('rMsg').textContent=match?T[lang].matchMsg(data1.code):T[lang].mismatchMsg(data1.code,data2.code);
+  var keys=['CODE','TYPE','DATE','SERIAL'];
+  var v1={CODE:data1.code,TYPE:data1.type,DATE:data1.date,SERIAL:data1.serial};
+  var v2={CODE:data2.code,TYPE:data2.type,DATE:data2.date,SERIAL:data2.serial};
+  function mkC(m,o){return keys.map(function(k){var ok=m[k]===o[k];return'<div class="prow"><span class="pk">'+k+'</span><span class="pv '+(ok?'ok':'ng')+'">'+m[k]+'</span></div>'}).join('')}
+  document.getElementById('cmp1').innerHTML=mkC(v1,v2);
+  document.getElementById('cmp2').innerHTML=mkC(v2,v1);
+  document.getElementById('cmpSection').style.display='block';
+  playSound(match);
+  setTimeout(function(){rb.scrollIntoView({behavior:'smooth',block:'center'})},100);
+  logs.unshift({time:new Date().toLocaleString(T[lang].locale),user:curUser.name,id:curUser.id,line:curUser.line,code:data1.code,result:match?'OK':'NG'});
+}
+function playSound(ok){
+  try{var c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);if(ok){o.frequency.value=1046;g.gain.setValueAtTime(.3,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.4);o.start();o.stop(c.currentTime+.4)}else{o.type='sawtooth';o.frequency.value=180;g.gain.setValueAtTime(.5,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+1);o.start();o.stop(c.currentTime+1)}}catch(e){}
+}
+function resetScan(){
+  data1=null;data2=null;
+  ['qr1','qr2'].forEach(function(id){document.getElementById(id).value=''});
+  ['parsed1','parsed2'].forEach(function(id){var e=document.getElementById(id);e.style.display='none';e.innerHTML=''});
+  document.getElementById('step1').className='step-item active';document.getElementById('snum1').textContent='1';
+  document.getElementById('step2').className='step-item';document.getElementById('snum2').textContent='2';
+  document.getElementById('card2').classList.add('disabled');
+  document.getElementById('resultBox').style.display='none';
+  document.getElementById('cmpSection').style.display='none';
+  document.querySelectorAll('.cam-open-btn').forEach(function(b){b.classList.remove('done')});
+  window.scrollTo(0,0);
+}
+
+// ── LOG & STATS ──
+var curFilter='date';
+function getGK(l){if(curFilter==='date')return l.time.split(/[\s,]/)[0];if(curFilter==='worker')return l.user+' ('+l.id+')';return l.code}
+function setFilter(f){curFilter=f;document.querySelectorAll('.ftab').forEach(function(el){el.classList.toggle('active',el.dataset.f===f)});updateFS();renderLog()}
+function updateFS(){
+  var sel=document.getElementById('filterSelect'),vals=[],seen={};
+  logs.forEach(function(l){var k=getGK(l);if(!seen[k]){seen[k]=1;vals.push(k)}});
+  var prev=sel.value;
+  sel.innerHTML='<option value="">'+tx('filterAll')+'</option>'+vals.sort().map(function(v){return'<option value="'+v+'">'+v+'</option>'}).join('');
+  if(vals.indexOf(prev)>=0)sel.value=prev;
+}
+function renderLog(){
+  updateFS();
+  var fv=document.getElementById('filterSelect').value,fr=document.getElementById('filterResult').value;
+  var filtered=logs.filter(function(l){return(!fv||getGK(l)===fv)&&(!fr||l.result===fr)});
+  var body=document.getElementById('logBody'),empty=document.getElementById('logEmpty');
+  if(!filtered.length){body.innerHTML='';empty.style.display='block';return}
+  empty.style.display='none';
+  var lastG='',html='';
+  filtered.forEach(function(l){
+    var gk=getGK(l);
+    if(gk!==lastG){lastG=gk;var cnt=filtered.filter(function(x){return getGK(x)===gk});var ok=cnt.filter(function(x){return x.result==='OK'}).length;html+='<tr class="grp-hd"><td colspan="4">'+T[lang].groupIcon[curFilter]+' '+gk+' <span style="font-weight:400;color:var(--t2)">'+T[lang].groupSum(cnt.length,ok,cnt.length-ok)+'</span></td></tr>'}
+    html+='<tr><td style="font-size:.7rem">'+l.time+'</td><td>'+l.user+'<br><span style="font-size:.68rem;color:#aaa">'+l.line+'</span></td><td style="font-weight:600;font-size:.78rem">'+l.code+'</td><td><span class="badge '+(l.result==='OK'?'ok':'ng')+'">'+l.result+'</span></td></tr>';
+  });
+  body.innerHTML=html;
+}
+function clearLog(){if(confirm(tx('clearConfirm'))){logs=[];renderLog()}}
+function renderStats(){
+  var total=logs.length,ok=logs.filter(function(l){return l.result==='OK'}).length,ng=total-ok,rate=total?Math.round(ok/total*100):0;
+  document.getElementById('statCards').innerHTML='<div class="sc"><div class="num">'+total+'</div><div class="lbl">'+tx('statTotal')+'</div></div><div class="sc"><div class="num g">'+ok+'</div><div class="lbl">'+tx('statOk')+'</div></div><div class="sc"><div class="num r">'+ng+'</div><div class="lbl">'+tx('statNg')+'</div></div><div class="sc"><div class="num">'+rate+'%</div><div class="lbl">'+tx('statRate')+'</div></div>';
+  var hours={};for(var h=6;h<=22;h++)hours[h]={ok:0,ng:0};
+  logs.forEach(function(l){var h=new Date(l.time.replace(/\./g,'-').replace(' ','')).getHours();if(hours[h])l.result==='OK'?hours[h].ok++:hours[h].ng++});
+  var maxV=1;for(var k in hours){var v=hours[k].ok+hours[k].ng;if(v>maxV)maxV=v}
+  var suf=T[lang].hSuffix,bhtml='';
+  for(var hh=6;hh<=22;hh++){var hv=hours[hh],tot=hv.ok+hv.ng;var op=Math.round(hv.ok/maxV*100),np=Math.round(hv.ng/maxV*100);bhtml+='<div class="brow"><span class="bl">'+hh+suf+'</span><div class="bbg"><div class="bfok" style="width:'+op+'%"></div><div class="bfng" style="width:'+np+'%"></div></div><span class="bv">'+tot+'</span></div>'}
+  document.getElementById('hourBars').innerHTML=bhtml;
+}
+
+window.onload=function(){
+  var now=new Date();
+  function ft(m){var d=new Date(now);d.setMinutes(d.getMinutes()-m);return d.toLocaleString('ko-KR')}
+  logs=[
+    {time:ft(5),user:'홍길동',id:'OP001',line:'생산 1',code:'LJ63-24827A',result:'OK'},
+    {time:ft(18),user:'홍길동',id:'OP001',line:'생산 1',code:'LJ63-24827A',result:'NG'},
+    {time:ft(33),user:'김철수',id:'OP002',line:'APP',code:'LJ63-24827B',result:'OK'},
+    {time:ft(55),user:'이영희',id:'OP003',line:'OQC',code:'LJ63-24820C',result:'NG'},
+  ];
+};
+</script>
+</body>
+</html>
